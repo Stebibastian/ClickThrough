@@ -9,7 +9,7 @@ cd "$(dirname "$0")"
 PROJ="$(pwd)"
 
 SIGN_ID="Developer ID Application: Sebastian Kardos (GW847K38C6)"
-NOTARY_PROFILE="ClickThrough-Notary"
+NOTARY_PROFILE="ShortKeyOrganiser-Notary"
 ZIP="ClickThrough.zip"
 
 echo "→ Build (release) …"
