@@ -63,14 +63,26 @@ private func windowUnderCursor(at point: CGPoint) -> (pid: pid_t, bounds: CGRect
         return nil
     }
     let myPid = getpid()
-    // Liste ist von vorne nach hinten sortiert -> erster Treffer = oberstes Fenster.
+    // Liste ist von vorne nach hinten sortiert. Wir schauen NUR das oberste Fenster
+    // am Klickpunkt an - nicht was dahinter liegt.
     for info in infoList {
-        guard let layer = info[kCGWindowLayer as String] as? Int, layer == 0 else { continue }
-        guard let pidNum = (info[kCGWindowOwnerPID as String] as? NSNumber)?.int32Value else { continue }
-        if pidNum == myPid { continue }
         guard let boundsDict = info[kCGWindowBounds as String] as? NSDictionary,
-              let b = CGRect(dictionaryRepresentation: boundsDict as CFDictionary) else { continue }
-        if b.contains(point) { return (pidNum, b) }
+              let b = CGRect(dictionaryRepresentation: boundsDict as CFDictionary),
+              b.contains(point) else { continue }
+        // Vollständig transparente Overlays überspringen (fangen keinen sichtbaren
+        // Klick), damit das wirklich sichtbare oberste Fenster zählt.
+        if let alpha = (info[kCGWindowAlpha as String] as? NSNumber)?.doubleValue, alpha <= 0.01 {
+            continue
+        }
+        // Menü, Popup, Panel, Spotlight, Raycast-Overlay etc. liegen über Layer 0.
+        // Ist das oberste Fenster am Klickpunkt so eins, NICHTS tun - der Nutzer
+        // bedient ein Overlay, keinen Fensterwechsel. (Behebt das Flackern bei
+        // Kontextmenüs und Raycast-/Clipboard-Panels.)
+        let layer = (info[kCGWindowLayer as String] as? Int) ?? 0
+        if layer != 0 { return nil }
+        guard let pidNum = (info[kCGWindowOwnerPID as String] as? NSNumber)?.int32Value else { return nil }
+        if pidNum == myPid { return nil }
+        return (pidNum, b)
     }
     return nil
 }
